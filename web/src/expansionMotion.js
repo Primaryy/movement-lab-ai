@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { V, solveJoint } from './standingPose.js'
 import { poseExpanded, expandedState } from './expandedPose.js'
 import { machineState, poseMachine } from './machineMotion.js'
+import { getHardwareMaterials, createRoundedBeam, createLeatherPad, createBaseFoot } from './realisticHardware.js'
 export function expansionState(id,k){
  if(id==='goblet-squat')return expandedState('bodyweight-squat',k)
  if(id==='reverse-lunge'){const travel=THREE.MathUtils.smoothstep(k,0,.65);return {hip:V(0,.85-.32*k,-.03-.12*k),tilt:.10*k,travel}}
@@ -66,15 +67,22 @@ export function poseExpansion(rig,root,id,k,dumbbells){
 }
 export function createExpansionEquipment(scene,type){
  if(!type||type==='goblet')return
- const frame=new THREE.MeshStandardMaterial({color:'#35515e',metalness:.65,roughness:.4}),pad=new THREE.MeshStandardMaterial({color:'#173f49',roughness:.8})
- const box=(size,pos,mat=frame)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(...size),mat);mesh.position.set(...pos);scene.add(mesh);return mesh}
+ const M=getHardwareMaterials()
  if(type==='pullup'){
-  for(const s of[-1,1]){box([.07,2.20,.07],[s*.65,1.1,.08]);box([.22,.06,.70],[s*.65,.03,.08])}
-  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.40,24),frame);bar.rotation.z=Math.PI/2;bar.position.set(0,2.14,.08);scene.add(bar)
+  for(const s of[-1,1]){
+    createRoundedBeam([.07,2.20,.07],[s*.65,1.1,.08],M.frame,scene,.008)
+    createRoundedBeam([.22,.05,.70],[s*.65,.025,.08],M.frameDark,scene,.008)
+    createBaseFoot([s*.65,.016,.40],[.22,.032,.14],scene)
+    createBaseFoot([s*.65,.016,-.24],[.22,.032,.14],scene)
+  }
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1.40,28),M.knurl);bar.rotation.z=Math.PI/2;bar.position.set(0,2.14,.08);bar.castShadow=true;scene.add(bar)
  }else if(type==='incline'){
-  box([.95,.09,.38],[0,.475,.37],pad)
-  for(const x of[-.35,.35])box([.07,.43,.30],[x,.215,.37])
+  createLeatherPad([.95,.09,.38],[0,.475,.37],scene)
+  for(const x of[-.35,.35]){createRoundedBeam([.07,.43,.30],[x,.215,.37],M.frame,scene,.008);createBaseFoot([x,.016,.37],[.12,.032,.36],scene)}
  }else if(type==='seat'){
-  box([.43,.09,.38],[0,.445,.08],pad);box([.40,.65,.08],[0,.82,-.14],pad);box([.08,.4,.08],[0,.22,.08]);box([.75,.10,.65],[0,.05,.05])
+  createLeatherPad([.43,.09,.38],[0,.445,.08],scene)
+  createLeatherPad([.40,.65,.08],[0,.82,-.14],scene)
+  createRoundedBeam([.08,.4,.08],[0,.22,.08],M.frame,scene,.008)
+  createRoundedBeam([.75,.07,.65],[0,.035,.05],M.frameDark,scene,.01)
  }
 }

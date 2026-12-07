@@ -10,7 +10,7 @@ export const EXERCISES = [
     thumbnail: './previews/bench-press.png', href: './exercises/bench/',
   },
 ]
-EXERCISES.push(...Object.entries(COMMON).map(([id, cfg]) => ({ id, title:cfg.title, english:cfg.english, category:cfg.category, muscles:cfg.muscles, thumbnail:`./previews/${id}.png`, equipment:cfg.equipment || ['杠铃'], keywords:cfg.keywords, description:cfg.description, href:`./exercises/${id}/` })))
+EXERCISES.push(...Object.entries(COMMON).map(([id, cfg]) => ({ id, title:cfg.title, english:cfg.english, category:cfg.category, muscles:cfg.muscles, thumbnail:cfg.thumbnail || `./previews/${id}.png`, equipment:cfg.equipment || ['杠铃'], keywords:cfg.keywords, description:cfg.description, href:`./exercises/${id}/` })))
 export const CATEGORIES = [
   { id: 'all', label: '全部动作' }, { id: 'chest', label: '胸部' },
   { id: 'back', label: '背部' }, { id: 'shoulders', label: '肩部' },

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { V, solveJoint } from './standingPose.js'
+import { isCustomMachine, poseCustomMachine } from './customMachines.js'
 
 // World-space contact targets also drive handles, rollers and cables.
 export function machineState(id,k) {
@@ -30,6 +31,7 @@ export function machineState(id,k) {
   return state
 }
 export function poseMachine(rig,root,id,k,equipment) {
+  if (isCustomMachine(id)) return poseCustomMachine(rig, root, id, k, equipment)
   const state=machineState(id,k),j=rig.joints
   root.rotation.set(0,0,0);root.position.copy(state.hip).sub(V(0,.85,-.03));root.updateMatrixWorld(true)
   const inv=root.matrixWorld.clone().invert(),local=p=>p.clone().applyMatrix4(inv)

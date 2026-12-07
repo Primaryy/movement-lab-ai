@@ -9,33 +9,32 @@ import { V, solveJoint, standingState } from './standingPose.js'
 import './standingExercises.css'
 import { EXTRA } from './extraExercises.js'
 import { poseExpanded } from './expandedPose.js'
+import { createRealisticBarbell, createRealisticDumbbell, enableShadows } from './realisticHardware.js'
 
 export function startStandingExercise(anatomy,id) {
   const cfg=localizedConfig(COMMON[id],id,browserLocale()), rig=createRig(anatomy), root=anatomy.root, joints=rig.joints
   anatomy.live=false; anatomy.scanner=false; anatomy.scanOverride=-10;anatomy.controls.autoRotate=false
   anatomy.stage.visible=false;anatomy.setQuality('high');anatomy.bloom.enabled=false;anatomy.scene.fog=null
-  anatomy.scene.background=new THREE.Color('#0b1520');anatomy.scene.environmentIntensity=.5
-  anatomy.scene.children.filter(o=>o.isDirectionalLight).forEach(o=>o.intensity*=.5)
-  const key=new THREE.DirectionalLight('#ffefde',2);key.position.set(1,4,3);anatomy.scene.add(key)
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:'#152330',roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.008;anatomy.scene.add(floor,new THREE.GridHelper(6,30,'#314958','#1d303d'))
+  anatomy.scene.background=new THREE.Color('#0b1520');anatomy.scene.environmentIntensity=.55
+  anatomy.scene.children.filter(o=>o.isDirectionalLight).forEach(o=>o.intensity*=.45)
+  anatomy.renderer.shadowMap.enabled=true
+  anatomy.renderer.shadowMap.type=THREE.PCFSoftShadowMap
+  const key=new THREE.DirectionalLight('#fff1dc',2.1);key.position.set(1.4,4.2,2.8);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-2.2,right:2.2,top:2.4,bottom:-2.2,near:.2,far:12});key.shadow.bias=-.0003;anatomy.scene.add(key)
+  const rim=new THREE.DirectionalLight('#8ac7db',0.85);rim.position.set(-2.2,2.4,-2.5);anatomy.scene.add(rim)
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:'#121e29',roughness:.88,metalness:.06}));floor.rotation.x=-Math.PI/2;floor.position.y=-.008;floor.receiveShadow=true;anatomy.scene.add(floor,new THREE.GridHelper(6,30,'#314958','#1d303d'))
   for(const layer of Object.keys(anatomy.layers))anatomy.setVisible(layer,layer==='muscles')
   const mats={primary:new THREE.MeshStandardMaterial({color:'#961c38',roughness:.65}),assist:new THREE.MeshStandardMaterial({color:'#df8d87',roughness:.7}),neutral:new THREE.MeshStandardMaterial({color:'#e8ecef',roughness:.88})}
-  for(const mesh of anatomy.layers.muscles.meshes){const n=mesh.userData.zname;const role=cfg.primary.test(n)?'primary':cfg.assist.test(n)?'assist':'neutral';mesh.material=mats[role];mesh.userData.baseMat=mesh.material}
-  const bar=new THREE.Group();anatomy.scene.add(bar)
-  const steel=new THREE.MeshStandardMaterial({color:'#acbbc4',metalness:.9,roughness:.28}),rubber=new THREE.MeshStandardMaterial({color:'#1b2a37',roughness:.7}),mint=new THREE.MeshStandardMaterial({color:'#72d4bd',metalness:.3,roughness:.5})
-  const cylinder=(r,len,x,mat)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,40),mat);m.rotation.z=Math.PI/2;m.position.x=x;bar.add(m)}
-  cylinder(.014,1.8,0,steel)
-  for(const side of[-1,1]){cylinder(.024,.30,side*.74,steel);cylinder(id==='curl'?.115:.215,.05,side*.65,rubber);cylinder(.045,.025,side*.70,mint)}
+  for(const mesh of anatomy.layers.muscles.meshes){const n=mesh.userData.zname;const role=cfg.primary.test(n)?'primary':cfg.assist.test(n)?'assist':'neutral';mesh.material=mats[role];mesh.userData.baseMat=mesh.material;mesh.castShadow=true;mesh.receiveShadow=true}
+  const bar=createRealisticBarbell(1.84, id==='curl'?.12:.21, true);anatomy.scene.add(bar)
   const dumbbells=[]
   if(cfg.prop==='none'||cfg.prop==='dumbbells'||cfg.machine)bar.visible=false
   if(cfg.prop==='dumbbells')for(let i=0;i<2;i++){
-    const db=new THREE.Group();anatomy.scene.add(db);dumbbells.push(db)
-    const part=(radius,length,x,material)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,20),material);m.rotation.z=Math.PI/2;m.position.x=x;db.add(m)}
-    part(.014,.24,0,steel);for(const side of[-1,1]){part(.062,.055,side*.095,rubber);part(.025,.015,side*.13,mint)}
+    const db=createRealisticDumbbell();anatomy.scene.add(db);dumbbells.push(db)
   }
   createExpansionEquipment(anatomy.scene,cfg.support)
   const machine=cfg.machine?createMachineEquipment(anatomy.scene,id):null
-  if(cfg.floor){const mat=new THREE.Mesh(new THREE.BoxGeometry(1.1,.015,2.1),new THREE.MeshStandardMaterial({color:'#1b3c45',roughness:.95}));mat.position.set(0,.005,0);anatomy.scene.add(mat)}
+  if(cfg.floor){const mat=new THREE.Mesh(new THREE.BoxGeometry(1.1,.015,2.1),new THREE.MeshStandardMaterial({color:'#162c36',roughness:.92}));mat.position.set(0,.005,0);mat.receiveShadow=true;anatomy.scene.add(mat)}
+  enableShadows(anatomy.root)
   const views={perspective:V(2.6,1.65,3),side:V(3.4,1.15,.1),back:V(-2.1,1.7,-3)}
   anatomy.homeTarget=cfg.floor?V(0,.30,0):V(0,.95,.05);anatomy.controls.minDistance=1.25;anatomy.controls.maxDistance=7;anatomy._camAnim=null;anatomy.camera.clearViewOffset()
   const view=name=>{anatomy.camera.position.copy(anatomy.homeTarget).add(views[name].clone().sub(anatomy.homeTarget).multiplyScalar(1.18*(cfg.cameraScale||1)*Math.max(1,.85/anatomy.camera.aspect)));anatomy.controls.target.copy(anatomy.homeTarget);anatomy.controls.update()};view(cfg.initialView||(id==='row'?'back':'perspective'));anatomy.homePos=anatomy.camera.position.clone()
