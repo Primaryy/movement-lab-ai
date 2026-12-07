@@ -1,71 +1,192 @@
-# Movement Lab · 3D 健身动作演示
+# Movement Lab AI · 3D 健身动作指导与 AI 个人计划平台
 
-[简体中文](README.zh-CN.md) · [English](README.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+[简体中文](README.zh-CN.md) · [English](README.en.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português](README.pt.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-**看清动作怎么做，也看懂哪些肌肉参与。**
+**看清每一个动作的发力与器械轨迹，按个人身体数据生成可落地的 3D 训练计划。**
 
-Movement Lab 是在浏览器中运行的 3D 健身动作库，提供 **50 个动作、6 个训练部位、8 种语言**，覆盖徒手、杠铃、哑铃、绳索与常见器械训练。
+[快速开始](#快速开始) · [功能亮点](#核心功能) · [动作覆盖](#动作与器械覆盖62-个-3d-模型) · [部署文档](docs/DEPLOYMENT.md) · [AI 接入规范](docs/AI_PLAN_INTEGRATION.md) · [开发指南](docs/DEVELOPMENT.md)
 
-**[在线体验](https://movement-lab.pages.dev/)** · [杠铃卧推](https://movement-lab.pages.dev/exercises/bench/)
+![Movement Lab 动作库](docs/screenshots/movement-library.png)
 
-![Movement Lab — 50 exercises](docs/screenshots/movement-library.png)
+![3D 杠铃卧推演示](web/public/previews/bench.png)
 
-![3D bench press preview](web/public/previews/bench.png)
+---
 
-## 主要功能
+## 项目简介
 
-- 可旋转、缩放、切换视角的 3D 动作演示。
-- 深红标记主要发力肌群，浅红标记辅助或稳定肌群，其他部位为白模。
-- 播放、暂停、重新开始、进度拖动和 0.5×／1×／1.5× 慢放与加速。
-- 准备姿势、分阶段要领、常见错误与参考资料。
-- 按部位筛选，按动作、肌肉或器械搜索。
-- 简体中文、英语、西班牙语、法语、德语、葡萄牙语、日语和韩语。首次访问根据浏览器偏好选择支持的语言，记住手动选择；不支持的语言回退到英语。
-- Three.js + Vite 纯静态网站，无需自建后端、账号或 AI API 密钥。
+**Movement Lab AI** 是一个基于 **Three.js + Vite** 构建的纯静态 Web 3D 健身动作教学与智能计划平台：
 
-## 动作范围
+- **62 个可交互 3D 健身动作模型**（在原 50 个基础动作之上，新增 12 款商业健身房高频固定器械、龙门架与自由重量专项动作）。
+- **写实 3D 健身硬件渲染**：程序化皮革纹理靠垫、滚花镀铬杠铃/哑铃、奥林匹克配重片、滑轮组配重塔、45° 倒蹬滑轨与蝴蝶机凸轮结构。
+- **AI 定制中心与本地智能引擎**：录入身高、体重、肩宽、目标、训练频率、经验与器材环境，即时计算 BMI / TDEE / 每日建议热量与蛋白质，并生成带平替器材的训练计划；支持直接对接 OpenAI 兼容大模型接口或粘贴 AI JSON 自动绑定 3D 动作。
+- **零后端即用**：前端静态部署即可运行，无需数据库或账号系统；可选配轻量反向代理用于生产环境安全接入外部大模型。
 
-| 部位 | 数量 | 示例 |
+---
+
+## 核心功能
+
+### 1. 01 · AI 定制中心（`web/src/planEngine.js`）
+- **身体指标评测**：根据身高、体重、肩宽（肩宽/身高比）与周训天数自动估算 BMI、BMR/TDEE、每日推荐热量区间和蛋白质目标，并输出针对性的动作与营养提示。
+- **本地规则引擎（离线可用）**：支持增肌 / 减脂保肌 / 力量增长三大目标、每周 3 / 4 / 5 练、商业健身房 / 仅哑铃 / 居家徒手三种器材条件自动替换动作，并可一键导出 Markdown。
+- **外部大模型接入（OpenAI 兼容）**：
+  - 支持直接填入兼容 `/v1/chat/completions` 的 Endpoint、Model 与 API Key（如 OpenAI、DeepSeek、Gemini 代理或自建后端）；
+  - 也支持一键复制内置 62 个标准 `exId` 字典的 Prompt，将任意大模型返回的 JSON 粘贴导入，`parseAndValidateAIPlan()` 会自动校验并绑定 3D 模型；
+  - 数据契约与服务端代理架构见 [AI 计划接入规范](docs/AI_PLAN_INTEGRATION.md)。
+
+### 2. 三大训练方案体系（`web/src/pplPlan.js`）
+- **02 · 三分化增肌（PPL）**：推日（胸 + 肩 + 三头）/ 拉日（背 + 后束 + 二头）/ 腿日。
+- **03 · 四分化进阶**：胸 + 三头 / 背 + 二头 / 肩 + 腹 / 腿。
+- **04 · 部位针对性强化（6 大专项）**：胸部、背部、宽肩、手臂、臀腿、核心与腹肌专项突破。
+- 每个训练动作均配有 **主选 + 1~2 个器材平替**，点击卡片直接进入对应 3D 演示页面。
+
+### 3. 全器材 3D 动作库与交互演示
+- **部位 × 器材交叉筛选**：支持按 6 大肌群部位（胸、背、肩、臂、腿、核心）与 5 大器材类型（杠铃/曲杆、哑铃、龙门架/绳索、固定器械、徒手/单杠）组合筛选，以及按中英文动作名、肌肉、器材实时搜索。
+- **肌群角色标色**：深红标注主要发力肌群，浅红标注辅助/稳定肌群，其他部位以白模呈现，并支持骨骼视图切换。
+- **演示控制与教学面板**：360° 自由拖拽旋转、滚轮缩放、预设视角、播放/暂停/重播、时间轴进度拖动、0.5× / 1× / 1.5× 变速，以及准备姿势、四阶段动作要领与常见错误提示。
+- **3D 人体解剖图谱（`/anatomy/`）**：完整保留分层解剖图谱（肌肉、骨骼、器官、动脉、静脉、神经、皮肤）作为补充工具；另保留 `/exercises/bench/?surface=fitted` 贴合体表实验预览。
+
+---
+
+## 动作与器械覆盖（62 个 3D 模型）
+
+### 按训练部位分布
+
+| 部位 | 数量 | 代表动作 |
 |---|---:|---|
-| 胸部 | 8 | 卧推、俯卧撑、地板飞鸟 |
-| 背部 | 8 | 引体向上、高位下拉、绳索划船 |
-| 肩部 | 6 | 哑铃肩推、侧平举、器械肩推 |
-| 手臂 | 6 | 哑铃弯举、锤式弯举、绳索下压 |
-| 腿部 | 17 | 深蹲、硬拉、箭步蹲、器械腿弯举 |
-| 核心 | 5 | 平板支撑、死虫式、鸟狗式 |
+| 胸部（Chest） | 11 | 仰卧杠铃胸推、上斜哑铃卧推、蝴蝶机夹胸、龙门架绳索夹胸、坐姿器械推胸、俯卧撑 |
+| 背部（Back） | 9 | 引体向上、坐姿高位下拉、坐姿绳索划船、俯身杠铃划船、蝴蝶机反向飞鸟、绳索面拉 |
+| 肩部（Shoulders） | 7 | 坐姿哑铃肩推、坐姿器械肩推、站姿杠铃推举、哑铃侧平举、龙门架单臂绳索侧平举 |
+| 手臂（Arms） | 8 | 坐姿牧师凳弯举、仰卧曲杆/杠铃臂屈伸、绳索直杆下压、杠铃弯举、哑铃锤式弯举 |
+| 腿部（Legs） | 20 | 杠铃深蹲、哈克深蹲机、45° 倒蹬机腿举、杠铃硬拉、罗马尼亚硬拉、腿屈伸、腿弯举、坐姿提踵机 |
+| 核心（Core） | 7 | 悬垂举腿、龙门架跪姿绳索卷腹、前臂平板支撑、仰卧死虫式、四点跪姿鸟狗式 |
+| **合计** | **62** | 覆盖杠铃/曲杆、哑铃、龙门架/绳索、固定器械与徒手训练 |
 
-## 本地运行
+### 新增 12 款 3D 专项器械与动作（`web/src/customMachines.js`）
 
-需要 Node.js **20.19+（20.x）或 22.12+**，以及支持 WebGL2 的浏览器。
+| 标准 `exId` | 动作名称 | 部位 | 器材 |
+|---|---|---|---|
+| `incline-dumbbell-press` | 上斜哑铃卧推 | 胸部 | 哑铃、30° 上斜凳 |
+| `pec-deck-fly` | 蝴蝶机夹胸 | 胸部 | 蝴蝶机 |
+| `cable-fly` | 龙门架绳索夹胸 | 胸部 | 龙门架、绳索 |
+| `cable-lateral-raise` | 龙门架单臂绳索侧平举 | 肩部 | 龙门架、绳索 |
+| `leg-press` | 45° 倒蹬机腿举 | 腿部 | 倒蹬机 |
+| `hack-squat` | 哈克深蹲机 | 腿部 | 哈克深蹲机 |
+| `preacher-curl` | 坐姿牧师凳弯举 | 手臂 | 牧师凳、曲杆/杠铃 |
+| `seated-calf-raise` | 坐姿提踵机 | 腿部 | 坐姿提踵机 |
+| `hanging-leg-raise` | 悬垂举腿 | 核心 | 单杠/悬垂架 |
+| `cable-crunch` | 龙门架跪姿绳索卷腹 | 核心 | 龙门架、双头绳 |
+| `reverse-pec-deck` | 蝴蝶机反向飞鸟 | 背部 | 蝴蝶机 |
+| `skull-crusher` | 仰卧曲杆/杠铃臂屈伸 | 手臂 | 曲杆/杠铃、平板凳 |
+
+---
+
+## 技术栈与项目结构
+
+- **前端渲染**：Three.js (`^0.186.1`)、`three-mesh-bvh`、Draco 3D 模型解码器（WASM + JS）
+- **工程构建**：Vite (`^8.3.1`) + 自定义静态多页 SEO 插件（构建期生成 512 个静态内容页 + 8 个本地化 404 页、`sitemap.xml`、`robots.txt` 与 JSON-LD）
+- **状态存储**：浏览器 `localStorage`（持久化用户身体参数、定制计划、语言偏好及本地 AI 接口配置）
+
+```text
+movement-lab/
+├── web/                            # 前端主工程（构建与部署根目录）
+│   ├── src/
+│   │   ├── app.js / routes.js      # 路由解析、多语言跳转与页面入口
+│   │   ├── exerciseLibrary.js      # 5 大栏目门户、AI 定制中心与全器材动作库 UI
+│   │   ├── planEngine.js           # 身体指标计算、规则排课引擎、AI Prompt 与 JSON 校验
+│   │   ├── pplPlan.js              # 三分化 / 四分化 / 6 大部位专项训练计划数据
+│   │   ├── customMachines.js       # 新增 12 款 3D 器械与动作建模、驱动逻辑
+│   │   ├── realisticHardware.js    # 皮革、滚花钢材、奥林匹克配重片、滑轮塔等写实硬件工厂
+│   │   ├── exercises.js            # 62 个动作总目录与搜索过滤
+│   │   ├── benchPress.js / standingExercises.js / machineMotion.js / ...
+│   │   └── locales/                # 多语言词典与本地化指南
+│   ├── public/
+│   │   ├── models/                 # 已导出的 GLB 解剖与体表模型（无需 Blender）
+│   │   ├── draco/                  # Draco 解码器资源（.wasm / .js）
+│   │   └── previews/               # 动作静态预览图
+│   ├── scripts/
+│   │   ├── seo-plugin.js / seo-data.js  # 构建期多页 HTML / SEO / Sitemap 生成器
+│   │   └── check-*.mjs             # SEO / 动作 / 国际化校验脚本
+│   ├── vite.config.js              # SITE_URL 与 base 路径解析配置
+│   └── package.json
+├── docs/
+│   ├── DEPLOYMENT.md               # 完整生产部署文档（Cloudflare / Vercel / GitHub Pages / Nginx / Docker）
+│   ├── AI_PLAN_INTEGRATION.md      # AI 健身计划 JSON 契约与后端接入规范
+│   └── DEVELOPMENT.md              # 二次开发、路由与动作扩展指南
+├── content/                        # 人体图谱解剖知识 JSON（英/印地语）
+├── pipeline/                       # Blender 模型导出脚本（仅重建 GLB 时需要）
+├── start.bat                       # Windows 一键安装依赖并启动本地开发服务
+└── CREDITS.md                      # 第三方模型署名与开源许可范围
+```
+
+---
+
+## 快速开始
+
+### 环境要求
+
+- **Node.js**：`20.19+`（20.x 系列）或 `22.12+`
+- **浏览器**：支持 WebGL2 的现代桌面或移动浏览器
+- 仓库已内置导出后的 GLB 模型与 Draco 解码器，**无需安装 Blender 或 Python**。
+
+### 本地运行
 
 ```bash
-git clone https://github.com/alex-chan/movement-lab.git
-cd movement-lab/web
+git clone https://github.com/Primaryy/movement-lab-ai.git
+cd movement-lab-ai/web
 npm ci
 npm run dev
 ```
 
-打开终端显示的地址，默认 `http://localhost:5173/`。模型和 Draco 解码资源已包含，无需下载 Blender 源文件。请通过 HTTP 服务访问，不要直接双击 HTML 文件。
+打开终端输出的地址（默认 `http://localhost:5173/`）。
 
-## 检查与部署
+> **Windows 快捷方式**：可直接双击仓库根目录的 `start.bat`，脚本会自动检查依赖并打开浏览器。  
+> **提示**：请务必通过 HTTP 开发或预览服务访问，不要直接双击 `index.html` 文件（否则浏览器会拦截 ES Module 与 Draco WASM 加载）。
 
-在 `web/` 目录执行：
+---
+
+## 构建与部署
+
+在 `web/` 目录下执行生产构建：
 
 ```bash
-npm run check:movements
-npm run check:i18n
+# 1. 创建 web/.env.production（此文件不提交到 Git），配置真实公网地址
+#    SITE_URL=https://your-domain.com/
+
+# 2. 安装依赖并构建静态产物到 web/dist/
+npm ci
 npm run build
+
+# 3. 校验静态页面与 SEO 结构
 npm run check:seo
+
+# 4. 本地预览生产产物
 npm run preview
 ```
 
-将实际公开网址写入本地 `web/.env.production` 的 `SITE_URL` 后再构建；该文件不提交到 Git。将 `web/dist/` 部署到 Cloudflare Pages 等静态托管服务，保留独立页面和真实 404 响应。当前线上版本使用直接上传，GitHub 提交不会自动发布。
+- 未配置 `SITE_URL` 时，构建会默认输出 `noindex,follow` 且不生成 `sitemap.xml`，适合测试/内网环境。
+- 生产托管请直接发布 `web/dist/` 目录，并保留真实 HTTP 404（不要将所有未知路径重写为 `/index.html`）。
+- 完整的 **Cloudflare Pages、Vercel、GitHub Pages、Nginx、Docker 容器化部署与生产 AI 代理方案**，请查阅 👉 **[部署文档 (docs/DEPLOYMENT.md)](docs/DEPLOYMENT.md)**。
 
-构建包含静态教学文字、多语言元信息与结构化数据。配置 `SITE_URL` 后生成 canonical、hreflang 和 sitemap；未配置时默认 noindex。详见 [开发指南](docs/DEVELOPMENT.md)、[SEO 配置](web/README-SEO.md) 和 [国际化说明](web/README-I18N.md)。
+---
 
-## 演示范围与来源
+## 文档索引
 
-动画为程序化教学示意，未模拟真实负重或软组织力学。颜色表示肌群作用，**不是实测激活强度**；白色部位也可能参与稳定。内容不能代替个体化训练指导或医疗建议。
+| 文档 | 内容说明 |
+|---|---|
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 全平台生产部署指南（环境变量、Cloudflare/Vercel/GitHub Pages/Nginx/Docker、AI 代理与排障） |
+| [docs/AI_PLAN_INTEGRATION.md](docs/AI_PLAN_INTEGRATION.md) | `UserProfile` / `GeneratedPlan` JSON 契约与外部大模型接入规范 |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 路由结构、源码分工、新增动作流程与贴合体表重建说明 |
+| [web/README-SEO.md](web/README-SEO.md) | 静态多页 SEO、canonical、sitemap 与子目录部署注意事项 |
+| [web/README-I18N.md](web/README-I18N.md) | 八语言动作库路由与词典维护说明 |
+| [CREDITS.md](CREDITS.md) | 上游来源、3D 解剖模型署名与商业使用合规限制 |
 
-原人体图谱保留在 `/anatomy/`，作为补充工具。其知识内容和讲解仍为英语／印地语，不属于动作库八语言翻译范围。
+---
 
-基于 [SeemaBansal1/3d-human-body-anatomy](https://github.com/SeemaBansal1/3d-human-body-anatomy) 扩展，保留原作者提交历史及 [原图谱文档](README-ANATOMY.md)。模型来自 Z-Anatomy／BodyParts3D，保留各自的署名与相同方式共享许可。原器官图层包含 **CC BY-NC 4.0 肾脏模型，商业发布前必须移除或替换**。详见 [来源与许可](CREDITS.md)。
+## 使用边界与开源许可
+
+- **训练免责声明**：3D 动画为程序化运动学教学示意，未进行真实负重或软组织生物力学仿真；肌群深浅红色仅用于区分主/辅发力角色，**不代表实测肌电（EMG）激活强度**，亦不能替代专业体能教练或医疗建议。
+- **多语言覆盖说明**：原有 50 个动作及界面支持 8 种语言；新增 12 款 3D 器械与 AI 定制中心目前以中文为主（非中文路由自动提供英文名称回退）；原 `/anatomy/` 人体图谱知识内容保持英语/印地语。
+- **上游来源与商用合规**：
+  - 本项目基于 [alex-chan/movement-lab](https://github.com/alex-chan/movement-lab) 与 [SeemaBansal1/3d-human-body-anatomy](https://github.com/SeemaBansal1/3d-human-body-anatomy) 二次开发，完整保留上游提交历史与 [原图谱文档](README-ANATOMY.md)。
+  - 3D 解剖模型源自 Z-Anatomy（CC BY-SA 4.0）与 BodyParts3D（CC BY-SA 2.1 JP），再分发须保留署名及相同方式共享条款。
+  - **商用重要提示**：继承的器官图层（`web/public/models/organs.glb`）中包含采用 **CC BY-NC 4.0** 协议的肾脏模型，**任何商业发布（含广告变现）前必须移除或替换该模型**。详见 [CREDITS.md](CREDITS.md)。
