@@ -101,3 +101,19 @@ body.bench-mode { background: #090f18; }
 
 body[data-exercise-surface="fitted"] .role-primary { background:#b94f5a; }
 body[data-exercise-surface="fitted"] .role-assist { background:#e4aaa1; }
+
+/* Workout Plan Context Bar (shown when entering from a plan card) */
+.plan-context-bar { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-radius: 12px; background: #0d1d29eb; border: 1px solid #2e5660; box-shadow: 0 8px 28px #0006; pointer-events: auto; max-width: calc(100% - 32px); }
+.plan-ctx-info { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 11px; color: #9db6c4; }
+.plan-ctx-day { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.plan-ctx-sets { font: 11px monospace; color: #72f1d7; white-space: nowrap; }
+.plan-ctx-step { font: 10px monospace; padding: 2px 6px; border-radius: 5px; background: #16303a; color: #b5ddd4; white-space: nowrap; }
+.plan-ctx-nav { display: flex; align-items: center; gap: 6px; flex: none; }
+.plan-ctx-btn { font-size: 11px; padding: 5px 10px; border-radius: 7px; border: 1px solid #305360; background: #142a36; color: #d5e9f0; text-decoration: none; white-space: nowrap; }
+.plan-ctx-btn.next { background: #1a4042; border-color: #4f9e90; color: #8af0da; }
+.plan-ctx-btn:hover:not(.disabled) { border-color: #72f1d7; color: #fff; }
+.plan-ctx-btn.disabled { opacity: .38; pointer-events: none; }
+@media(max-width: 800px) {
+  .plan-context-bar { bottom: 108px; gap: 8px; padding: 6px 10px; }
+  .plan-ctx-day { display: none; }
+}

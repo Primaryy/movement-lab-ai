@@ -42,6 +42,9 @@ SITE_URL=https://movement.example.com/
 
 # 子目录部署示例（如 GitHub Pages 项目页）
 # SITE_URL=https://primaryy.github.io/movement-lab-ai/
+
+# 可选：商业发布合规开关（自动移除 dist/models/organs.glb 并隐藏器官图层，规避 CC BY-NC 4.0 肾脏模型）
+# COMMERCIAL_BUILD=true
 ```
 
 ### `SITE_URL` 规则与影响（见 `web/vite.config.js`）
@@ -64,18 +67,21 @@ cd web
 # 1. 按 package-lock.json 精确安装依赖
 npm ci
 
-# 2. 执行生产构建（产物写入 web/dist/）
+# 2. 校验全部 62 个 3D 动作位姿、预览 PNG 与 8 语言国际化词典
+npm run check:movements
+npm run check:i18n
+
+# 3. 执行生产构建（产物写入 web/dist/；首页不含 Three.js，动作页不含图谱 JSON）
 npm run build
 
-# 3. 校验全部 520 个静态页面、元数据、JSON-LD、资源路径与 robots/sitemap
+# 4. 校验全部 520 个静态页面、元数据、JSON-LD、资源路径与 robots/sitemap
 npm run check:seo
 
-# 4. 启动本地生产预览服务器验收
+# 5. 启动本地生产预览服务器验收
 npm run preview
 ```
 
-> **关于其他校验脚本的说明**：
-> 仓库中保留了上游的 `npm run check:movements` 和 `npm run check:i18n`，它们目前仍按原 50 动作基线做强校验（新增的 12 款 `CUSTOM_MACHINES` 使用内置 SVG 缩略图且以中英双语为主，尚未补全独立 PNG 缩略图与全部 7 语词典）。因此 **CI/CD 发布门禁请使用 `npm run build` + `npm run check:seo`**，待后续补齐 12 动作的多语言词典与截图后再纳入严格检查。
+> 仓库已内置 `.github/workflows/ci.yml`，每次推送或 PR 到 `main` 时会自动执行上述全量检查与构建；同时内置 `.dockerignore` 防止宿主机跨平台 `node_modules` 混入容器镜像。
 
 ---
 
@@ -394,8 +400,8 @@ docker run -d \
 
 前端 `web/src/planEngine.js` 中的 `callExternalAIPlan()` 支持直接请求兼容 OpenAI `/v1/chat/completions` 的地址，但需要注意：
 
-- **直接前端填写 API Key** 仅适合个人自用或内部测试（密钥保存在用户浏览器 `localStorage`，请求头可见，且部分大模型厂商禁止浏览器端 CORS 直连）。
-- **面向公网用户时，强烈建议架设轻量后端/边缘代理**（如 Cloudflare Workers、Nginx 反向代理、FastAPI 或 Node.js），由服务端持有真实 API Key，同时增加限流、来源校验与模型白名单。
+- **直接前端填写 API Key** 仅适合个人自用或内部测试（密钥仅暂存在当前标签页 `sessionStorage`，关闭即清除，不再写入 `localStorage`；部分大模型厂商禁止浏览器端 CORS 直连）。
+- **面向公网用户时，强烈建议架设轻量后端/边缘代理**（如 Cloudflare Workers、Nginx 反向代理、FastAPI 或 Node.js），由服务端持有真实 API Key（前端 API Key 栏可留空），同时增加限流、来源校验与模型白名单。
 
 ### Cloudflare Worker 轻量代理示例
 
@@ -447,7 +453,8 @@ export default {
 - [ ] **真实 HTTP 404**：访问不存在路径（如 `/exercises/not-exist/`），确认 HTTP 状态码为 `404` 而非 `200`。
 - [ ] **SEO 文件验证**（配置 `SITE_URL` 后）：检查 `/robots.txt` 包含正确 `Sitemap` 地址，`/sitemap.xml` 包含全部 512 条 URL，页面 `<link rel="canonical">` 指向真实域名。
 - [ ] **AI 计划功能**：测试本地规则生成、导出 Markdown、复制 Prompt 与手动 JSON 导入。
-- [ ] **商用合规检查**：若面向商业用途（含广告变现），确认已按 [CREDITS.md](../CREDITS.md) 要求移除或替换 `web/public/models/organs.glb` 中的 CC BY-NC 4.0 肾脏模型。
+- [ ] **PWA 离线缓存**：在线打开首页与任意动作页一次后，在 DevTools 切换 Offline 模式刷新，确认可正常离线打开。
+- [ ] **商用合规检查**：若面向商业用途（含广告变现），构建时设置 `COMMERCIAL_BUILD=true`（或 `EXCLUDE_NC_ORGANS=true`），确认 `dist/models/organs.glb` 已被自动移除（详见 [CREDITS.md](../CREDITS.md)）。
 
 ---
 

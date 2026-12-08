@@ -11,8 +11,10 @@ import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js'
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
-import { COLORS, entryFor, displayName, sideOf } from './content.js'
+import { DEFAULT_COLORS } from './anatomyColors.js'
 import { makeTissueMaterial, makeHoloMaterial, addFiberAttribute, USES_FIBRE, globalUniforms, BEAT } from './materials.js'
+
+const EXCLUDE_NC_ORGANS = typeof __EXCLUDE_NC_ORGANS__ !== 'undefined' && __EXCLUDE_NC_ORGANS__
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree
@@ -44,17 +46,18 @@ const MAT_COLORS = {
     'Occipital lobe': '#dcb0c0', 'Limbic lobe': '#e0a8a0', Insula: '#e0b8a0', Cerebellum: '#d99a9a', Brain: '#e2b6ae',
     'Interlobar sulci': '#c99a94', 'White matter': '#f0e6dc', Lymph: '#8fc97a',
   },
-  skeleton: { Bone: COLORS.bone, Cartilage: '#bcdde3', Teeth: '#f7f2e4' },
+  skeleton: { Bone: DEFAULT_COLORS.bone, Cartilage: '#bcdde3', Teeth: '#f7f2e4' },
   skin: { Skin: '#d6a07e', Nail: '#efc6b8', Black: '#2b1d18', Eye: '#e6e0d8', Cornea: '#cfe8ff', Iris: '#5b4030', Garment: '#2c3a5a' },
 }
 const BRAIN_MATS = new Set(['Frontal lobe', 'Parietal lobe', 'Temporal lobe', 'Occipital lobe', 'Limbic lobe', 'Insula', 'Cerebellum', 'Brain', 'Interlobar sulci', 'White matter', 'Nucleus'])
 
-function colorFor(layer, mat, name) {
-  if (layer === 'arteries') return mat === 'Pulmonary artery' ? COLORS.pulmonaryArtery : COLORS.artery
-  if (layer === 'veins') return mat === 'Pulmonary vein' ? COLORS.pulmonaryVein : COLORS.vein
-  if (layer === 'nerves') return COLORS.nerve
-  if (layer === 'muscles') return mat === 'Tendon' ? '#eadfc8' : COLORS.muscle
+function colorFor(layer, mat, name, colors = DEFAULT_COLORS) {
+  if (layer === 'arteries') return mat === 'Pulmonary artery' ? colors.pulmonaryArtery : colors.artery
+  if (layer === 'veins') return mat === 'Pulmonary vein' ? colors.pulmonaryVein : colors.vein
+  if (layer === 'nerves') return colors.nerve
+  if (layer === 'muscles') return mat === 'Tendon' ? '#eadfc8' : colors.muscle
   if (layer === 'organs') for (const [re, c] of ORGAN_RULES) if (re.test(name)) return c
+  if (layer === 'skeleton' && mat === 'Bone') return colors.bone
   return MAT_COLORS[layer]?.[mat] || '#cccccc'
 }
 
@@ -131,14 +134,18 @@ const CORONARY_RE = /coronar|cardiac vein|arteries of heart|circumflex artery of
 const LUNG_RE = /lobe of (right|left) lung|bronch/i
 const BRAINSTEM_RE = /medulla oblongata|^pons|midbrain/i
 
-export const LAYER_ORDER =['skeleton', 'organs', 'arteries', 'veins', 'nerves', 'muscles', 'skin']
+export const LAYER_ORDER = (EXCLUDE_NC_ORGANS
+  ? ['skeleton', 'arteries', 'veins', 'nerves', 'muscles', 'skin']
+  : ['skeleton', 'organs', 'arteries', 'veins', 'nerves', 'muscles', 'skin'])
 const HOLO_TINT = { skeleton: '#9ee7ff', organs: '#ff8fb1', arteries: '#ff4d6d', veins: '#4d8dff', nerves: '#ffe066', muscles: '#ff7a5c', skin: '#7ff5e6' }
 
 export class Anatomy extends EventTarget {
-  constructor(canvas, labelsEl) {
+  constructor(canvas, labelsEl, contentAdapter = null) {
     super()
     this.canvas = canvas
     this.labelsEl = labelsEl
+    this._content = contentAdapter
+    this._colors = contentAdapter?.COLORS || DEFAULT_COLORS
     this.nameMode = 'medical'
     this.renderMode = 'realistic'
     this.quality = 'ultra'
@@ -339,6 +346,10 @@ export class Anatomy extends EventTarget {
 
   // ---------- loading ----------
   async loadLayer(key, onProgress) {
+    if (EXCLUDE_NC_ORGANS && key === 'organs') {
+      const L = this.layers[key] || (this.layers[key] = { key, visible: false, opacity: 1, meshes: [], loaded: true, failed: false })
+      return L
+    }
     if (this.layers[key]?.loaded) return this.layers[key]
     if (this.layers[key]?.loading) return this.layers[key].loading
     const L = this.layers[key] || (this.layers[key] = { key, visible: false, opacity: 1, meshes: [] })
@@ -353,7 +364,7 @@ export class Anatomy extends EventTarget {
           const ud = Object.keys(o.userData).length ? o.userData : o.parent?.userData || {}
           const name = ud.zname || o.name
           const mat = ud.zmat || ''
-          const col = colorFor(key, mat, name)
+          const col = colorFor(key, mat, name, this._colors)
           const tissue = tissueFor(key, mat, name)
           const flow = flowFor(key, mat)
           const mkey = col + '|' + tissue + '|' + mat + '|' + flow
@@ -560,7 +571,7 @@ export class Anatomy extends EventTarget {
     let entry = null, meshes = [], objName = null
     if (target.isMesh) {
       objName = target.userData.zname
-      entry = entryFor(objName, target.userData.layer)
+      entry = this._content?.entryFor?.(objName, target.userData.layer) || null
       meshes = entry ? this.meshesForEntry(entry) : [target]
     } else {
       entry = target
@@ -634,7 +645,8 @@ export class Anatomy extends EventTarget {
 
   _buildLabels() {
     this._clearLabels()
-    if (!this.showLabels) return
+    if (!this.showLabels || !this._content) return
+    const { entryFor, displayName, sideOf } = this._content
     const seen = new Set()
     for (const L of Object.values(this.layers)) {
       if (!L.visible || !L.loaded || L.opacity < 0.25) continue

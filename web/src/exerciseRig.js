@@ -32,8 +32,11 @@ export function createRig(anatomy) {
   const skeleton = new THREE.Skeleton(bones)
   const isArm = /brachii|brachialis|coracobrachialis|deltoid|anconeus|forearm|carpi|digitorum|pollicis|indicis|digiti minimi|palmar|pronator|supinator|brachioradialis|humerus|radius|ulna|carpal|metacarpal|pisiform|scaphoid|lunate|triquetr|trapezium|trapezoid|capitate|hamate/i
   const isLeg = /gluteus|tensor fasciae|iliotibial|femoris|vastus|sartorius|gracilis|adductor|semitendin|semimembran|pectineus|tibialis|fibular|gastrocnem|soleus|plantaris|popliteus|hallucis|digitorum|foot|femur|patella|tibia|fibula|tarsal|metatarsal|calcaneus|calcaneal|talus|navicular|cuneiform|cuboid|toe/i
-  for (const key of ['muscles', 'skeleton']) {
+  const bindLayer = (key) => {
     const layer = anatomy.layers[key]
+    if (!layer?.loaded || !layer.meshes?.length || layer._rigBound) return false
+    layer._rigBound = true
+    const castShadows = !!anatomy.renderer?.shadowMap?.enabled
     layer.meshes = layer.meshes.map(mesh => {
       const geo = mesh.geometry, pos = geo.attributes.position
       const indices = new Uint16Array(pos.count * 4), weights = new Float32Array(pos.count * 4)
@@ -97,12 +100,16 @@ export function createRig(anatomy) {
       const skinned = new THREE.SkinnedMesh(geo, mesh.material)
       skinned.name = mesh.name; skinned.userData = mesh.userData
       skinned.frustumCulled = false
+      skinned.castShadow = castShadows
+      skinned.receiveShadow = castShadows
       // Bind identity: geometry positions already use the common model coordinates.
       skinned.bind(skeleton, new THREE.Matrix4())
       mesh.parent.add(skinned); mesh.removeFromParent()
       return skinned
     })
+    return true
   }
+  for (const key of ['muscles', 'skeleton']) bindLayer(key)
   anatomy.root.rotation.x = -Math.PI / 2
   anatomy.root.position.set(0, .57, 1.20)
   const direction = (a, b) => b.clone().sub(a).normalize()
@@ -146,5 +153,5 @@ export function createRig(anatomy) {
     }
     return { barHeight, barZ }
   }
-  return { pose, joints, aim, skeleton }
+  return { pose, joints, aim, skeleton, bindLayer }
 }

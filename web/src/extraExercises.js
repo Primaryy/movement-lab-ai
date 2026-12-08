@@ -1,7 +1,7 @@
 import { MACHINES } from './machineExercises.js'
 import { ADDITIONAL } from './additionalExercises.js'
 import { MORE } from './moreExercises.js'
-import { CUSTOM_MACHINES } from './customMachines.js'
+import { CUSTOM_MACHINES } from './customMachineMeta.js'
 export const EXTRA = {
   pushup:{title:'标准俯卧撑',english:'BODYWEIGHT PUSH-UP',category:'chest',equipment:['徒手','训练垫'],prop:'none',floor:true,muscles:['胸大肌','肱三头肌','三角肌前束'],primary:/pectoralis major/i,assist:/triceps brachii|clavicular part of deltoid|rectus abdominis/i,primaryText:'胸大肌',assistText:'肱三头肌、三角肌前束、腹肌',phases:['控制下放','底部停稳','推起','顶部支撑'],cues:['保持躯干稳定，屈肘将胸部缓慢靠近地面。','胸部在地面上方停稳，不塌腰、不趴地。','双手推地，让胸部和髋部一起抬起。','保持肩、髋、踝大致成线，不耸肩。'],setup:'双手略宽于肩撑地，双脚向后伸展，以手掌和脚尖支撑；收紧腹部和臀部。',errors:'塌腰、撅臀、头部前探，或双肘过度向两侧打开。',description:'以地面支撑姿势观察胸部推力、肘部伸展与核心稳定。',keywords:['push up','pushup','俯卧撑','徒手','胸'],source:'https://www.nasm.org/resource-center/exercise-library/push-up'},
   plank:{title:'前臂平板支撑',english:'FOREARM PLANK',category:'core',equipment:['徒手','训练垫'],prop:'none',floor:true,isometric:true,muscles:['腹直肌','腹斜肌','臀大肌'],primary:/rectus abdominis|oblique muscle of abdomen|abdominal.*oblique/i,assist:/gluteus maximus|serratus anterior|clavicular part of deltoid/i,primaryText:'腹直肌、腹斜肌',assistText:'臀大肌、前锯肌、肩部肌群',phases:['支撑保持','稳定躯干','自然呼吸','保持对齐'],cues:['以前臂和脚尖支撑，保持肩、髋、踝大致成线。','收紧腹部和臀部，不让腰部下沉或臀部抬高。','保持自然呼吸，避免持续憋气。','头颈跟随脊柱方向，视线朝向地面。'],setup:'前臂放在垫上，肘部约在肩部下方；双腿向后伸展，以脚尖支撑。',errors:'塌腰、撅臀、耸肩或持续憋气。',description:'静态观察前臂支撑下的核心稳定，不以动作幅度代替控制。',keywords:['plank','平板','核心','腹肌','徒手'],source:'https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/'},

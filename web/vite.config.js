@@ -18,9 +18,13 @@ export default defineConfig(({ mode }) => {
     siteUrl = url.href.replace(/\/?$/, '/')
   }
   const base = siteUrl ? new URL(siteUrl).pathname : '/'
+  const excludeNcOrgans = ['true', '1'].includes(String(env.EXCLUDE_NC_ORGANS || env.COMMERCIAL_BUILD || '').toLowerCase())
   return {
-  define: { __MOVEMENT_SITE_URL__: JSON.stringify(siteUrl) },
-  plugins: [quietContent, seoPlugin({ siteUrl, base })],
+  define: {
+    __MOVEMENT_SITE_URL__: JSON.stringify(siteUrl),
+    __EXCLUDE_NC_ORGANS__: JSON.stringify(excludeNcOrgans),
+  },
+  plugins: [quietContent, seoPlugin({ siteUrl, base, excludeNcOrgans })],
   // The public site URL determines the deployment base, including subfolders.
   base,
   server: { port: 5173, fs: { allow: ['..'] } },

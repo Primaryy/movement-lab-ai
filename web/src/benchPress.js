@@ -4,9 +4,18 @@ import './benchPress.css'
 import { markBenchMuscles } from './benchMuscles.js'
 import { addBenchInstructions } from './benchInstructions.js'
 import { loadFittedSurface } from './fittedSurface.js'
+import { attachPlanContextBar } from './planContextBar.js'
 
 export { createRig } from './exerciseRig.js'
 import { createRig } from './exerciseRig.js'
+
+function isMobileLowPower() {
+  if (typeof matchMedia === 'undefined' || typeof screen === 'undefined') return false
+  const touch = matchMedia('(pointer: coarse)').matches
+  const small = Math.min(screen.width, screen.height) < 768
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4
+  return (touch && small) || (touch && weak)
+}
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const smooth = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b)
@@ -57,17 +66,15 @@ function equipment(scene) {
 
 export async function startBenchPress(anatomy) {
   document.body.classList.add('bench-mode')
+  const preview = new URLSearchParams(location.search).has('preview')
+  let fastMode = !preview && isMobileLowPower()
   anatomy.live = false; anatomy.scanner = false; anatomy.scanOverride = -10
   anatomy.controls.autoRotate = false
-  anatomy.setQuality('high')
   anatomy.stage.visible = false
   anatomy.scene.fog = null
   anatomy.scene.background = new THREE.Color('#090f18')
   anatomy.scene.environmentIntensity = .5
-  anatomy.bloom.enabled = false
   anatomy.scene.children.filter(o => o.isDirectionalLight).forEach(o => { o.intensity *= .4 })
-  anatomy.renderer.shadowMap.enabled = true
-  anatomy.renderer.shadowMap.type = THREE.PCFSoftShadowMap
   anatomy.renderer.toneMappingExposure = .95
   for (const key of Object.keys(anatomy.layers)) anatomy.setVisible(key, key === 'muscles')
   const rig = createRig(anatomy), bar = equipment(anatomy.scene)
@@ -75,10 +82,20 @@ export async function startBenchPress(anatomy) {
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.012; anatomy.scene.add(floor)
   const grid = new THREE.GridHelper(8, 40, '#293c4c', '#172633'); grid.position.y = -.01; anatomy.scene.add(grid)
   const light = new THREE.DirectionalLight('#fff2de', 2.2); light.position.set(1, 4, 2); anatomy.scene.add(light)
-  light.castShadow = true; light.shadow.mapSize.set(2048, 2048)
+  light.shadow.mapSize.set(fastMode ? 512 : 1024, fastMode ? 512 : 1024)
   Object.assign(light.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: .1, far: 10 })
   light.shadow.bias = -.0002; light.shadow.normalBias = .012
   anatomy.scene.traverse(o => { if (o.isMesh) { o.castShadow = o !== floor; o.receiveShadow = true } })
+  const applyQualityMode = (fast) => {
+    fastMode = fast
+    anatomy.setQuality(fast ? 'performance' : 'high')
+    anatomy.bloom.enabled = false
+    anatomy.renderer.shadowMap.enabled = !fast
+    anatomy.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    light.castShadow = !fast
+    anatomy.renderer.shadowMap.needsUpdate = true
+  }
+  applyQualityMode(fastMode)
   anatomy.homeTarget = V(0, .57, .10)
   const views = { perspective: V(2.8, 2.05, 2.8), side: V(3.6, 1.1, .12), head: V(.06, 1.6, -3.7) }
   anatomy.homePos = views.perspective.clone()
@@ -100,7 +117,7 @@ export async function startBenchPress(anatomy) {
       <button id="press-play">暂停</button><button id="press-reset">重新开始</button>
       <label>速度 <select id="press-speed" aria-label="动作速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></label>
       <span class="bench-divider"></span><button data-press-view="perspective" class="active">斜侧视角</button><button data-press-view="side">侧面</button><button data-press-view="head">头侧</button>
-      <span class="bench-divider"></span><button id="press-surface">解剖视图</button><button id="press-layer">查看骨骼</button>
+      <span class="bench-divider"></span><button id="press-surface">解剖视图</button><button id="press-layer">查看骨骼</button><button id="press-quality">${fastMode ? '流畅模式' : '高画质'}</button>
     </nav><p class="bench-hint">拖动旋转 · 滚轮缩放 <span>／</span> 动作示意 · 未模拟真实负重和软组织力学</p>`
   const locale=browserLocale()
   if(locale!=='zh')panel.querySelector('h1').textContent=localizedExercise({id:'bench',muscles:[],equipment:[]},locale).title
@@ -115,22 +132,35 @@ export async function startBenchPress(anatomy) {
   if (surface) anatomy.setVisible('muscles', false)
   document.body.append(panel)
   const instructions = addBenchInstructions(panel)
-  const preview = new URLSearchParams(location.search).has('preview')
   if (preview) panel.style.display = 'none'
-  let playing = !preview, speed = 1, elapsed = preview ? 3.7 : 0, boneView = false
-  const phaseEl = panel.querySelector('#press-phase'), fill = panel.querySelector('.press-meter i'), play = panel.querySelector('#press-play')
-  play.onclick = () => { playing = !playing; play.textContent = playing ? '暂停' : '播放'; panel.querySelector('.bench-status').textContent = playing ? '循环演示中' : '已暂停' }
+  else attachPlanContextBar(panel, 'bench', locale)
+  let playing = !preview, speed = 1, elapsed = preview ? 3.7 : 0, boneView = false, needsPose = true, lastPhase = ''
+  const phaseEl = panel.querySelector('#press-phase'), fill = panel.querySelector('.press-meter i'), play = panel.querySelector('#press-play'), statusEl = panel.querySelector('.bench-status'), layerBtn = panel.querySelector('#press-layer'), qualityBtn = panel.querySelector('#press-quality')
+  play.onclick = () => { playing = !playing; play.textContent = playing ? '暂停' : '播放'; statusEl.textContent = playing ? '循环演示中' : '已暂停' }
   const scrub = panel.querySelector('#press-scrub')
-  scrub.oninput = () => { elapsed = +scrub.value; playing = false; play.textContent = '播放'; panel.querySelector('.bench-status').textContent = '已暂停'; poseFrame() }
+  scrub.oninput = () => { elapsed = +scrub.value; playing = false; play.textContent = '播放'; statusEl.textContent = '已暂停'; needsPose = true; poseFrame() }
   panel.querySelector('#press-speed').onchange = e => { speed = +e.target.value }
-  panel.querySelector('#press-reset').onclick = () => { elapsed = 0; poseFrame() }
+  panel.querySelector('#press-reset').onclick = () => { elapsed = 0; needsPose = true; poseFrame() }
   panel.querySelectorAll('[data-press-view]').forEach(b => { b.onclick = () => { view(b.dataset.pressView); panel.querySelectorAll('[data-press-view]').forEach(x => x.classList.toggle('active', x === b)) } })
-  panel.querySelector('#press-layer').onclick = e => {
+  qualityBtn.onclick = () => { applyQualityMode(!fastMode); qualityBtn.textContent = fastMode ? '流畅模式' : '高画质' }
+  anatomy._onSkeletonReady = () => {
+    rig.bindLayer('skeleton')
+    if (boneView) { anatomy.setVisible('skeleton', true); needsPose = true; poseFrame() }
+  }
+  layerBtn.onclick = async () => {
     boneView = !boneView
+    if (boneView && !anatomy.layers.skeleton?.loaded) {
+      layerBtn.disabled = true
+      try { await anatomy.loadLayer('skeleton'); rig.bindLayer('skeleton') }
+      finally { layerBtn.disabled = false }
+    } else if (boneView) {
+      rig.bindLayer('skeleton')
+    }
     anatomy.setVisible('muscles', !boneView && !surfaceMode); anatomy.setVisible('skeleton', boneView)
     surface?.setVisible(!boneView && surfaceMode)
-    e.target.textContent = boneView ? (surface ? '返回外观' : '查看肌肉') : '查看骨骼'
+    layerBtn.textContent = boneView ? (surface ? '返回外观' : '查看肌肉') : '查看骨骼'
     muscleMarks.setVisible(!boneView)
+    needsPose = true
   }
   let surfaceMode = !!surface
   const surfaceButton = panel.querySelector('#press-surface')
@@ -145,6 +175,7 @@ export async function startBenchPress(anatomy) {
   }
   document.body.dataset.exerciseSurface = surfaceMode ? 'fitted' : 'muscles'
   function poseFrame() {
+    needsPose = false
     const time = elapsed % 5
     let extension, phase
     if (time < 2.4) { extension = 1 - smooth(0, 2.4, time); phase = '下放' }
@@ -154,17 +185,21 @@ export async function startBenchPress(anatomy) {
     const state = rig.pose(extension)
     bar.position.set(0, state.barHeight, state.barZ)
     scrub.value = time
-    instructions.update(phase)
-    phaseEl.textContent = locale==='zh'?phase:guideFor('bench',locale).phases[['下放','底部停顿','推起','顶部停顿'].indexOf(phase)]; fill.style.width = `${extension * 100}%`
+    if (phase !== lastPhase) {
+      lastPhase = phase
+      instructions.update(phase)
+      phaseEl.textContent = locale === 'zh' ? phase : guideFor('bench', locale).phases[['下放', '底部停顿', '推起', '顶部停顿'].indexOf(phase)]
+    }
+    fill.style.width = `${extension * 100}%`
     panel.dataset.extension = extension.toFixed(3)
   }
   poseFrame()
-  // Run before Anatomy.update renders, using wall time so cadence is frame-rate independent.
+  // Run before Anatomy.update renders, skipping pose recomputation while paused and unchanged.
   let last = performance.now()
   anatomy.updateExercise = () => {
     const now = performance.now(), dt = Math.min((now - last) / 1000, .1); last = now
-    if (playing && !document.hidden) elapsed += dt * speed
-    poseFrame()
+    if (playing && !document.hidden) { elapsed += dt * speed; poseFrame() }
+    else if (needsPose) poseFrame()
   }
   anatomy.updateExerciseLabels = () => muscleMarks.update()
   document.body.dataset.exerciseReady = 'bench'

@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+web/node_modules
+web/dist
+web/work
+source
+.env
+.env.*
+*.log
+.vscode
+.idea
+.DS_Store
+Thumbs.db

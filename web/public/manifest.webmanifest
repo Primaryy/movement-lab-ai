@@ -1,0 +1,18 @@
+{
+  "name": "Movement Lab AI · 3D 健身动作与 AI 计划",
+  "short_name": "Movement Lab",
+  "description": "62 个可交互 3D 健身动作模型、发力肌群标色与 AI 个性化训练计划平台",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b121a",
+  "theme_color": "#0b121a",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

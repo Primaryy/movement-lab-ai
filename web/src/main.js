@@ -1,26 +1,18 @@
 import { Anatomy, LAYER_ORDER } from './anatomy.js'
-import { LAYER_INFO, entries, displayName, entryName, sections, doctorKB, setContentLanguage, availableLanguages } from './content.js'
+import { COLORS, LAYER_INFO, entries, displayName, entryName, entryFor, sideOf, sections, doctorKB, setContentLanguage, availableLanguages } from './content.js'
 import { Doctor } from './doctor.js'
 import { Brain } from './brain.js'
 import { sfx, play } from './sfx.js'
 import { TourRunner } from './tours.js'
 import { Intro } from './intro.js'
-import { startBenchPress } from './benchPress.js'
-import { startStandingExercise } from './standingExercises.js'
-import { COMMON } from './commonExercises.js'
-import { resolveRoute } from './routes.js'
-const exerciseId = resolveRoute(location.href, import.meta.env.BASE_URL).exercise?.id
-const benchRequested = exerciseId === 'bench' || exerciseId in COMMON
-if (benchRequested) {
-  document.body.classList.add('bench-mode')
-  sfx.enabled = false
-  window.speechSynthesis?.cancel()
-}
 import { t, setLang, getLang } from './i18n.js'
+
+const EXCLUDE_NC_ORGANS = typeof __EXCLUDE_NC_ORGANS__ !== 'undefined' && __EXCLUDE_NC_ORGANS__
+const benchRequested = false
 
 const $ = (s) => document.querySelector(s)
 const layerLabel = (k) => t('layer.' + k)
-const anatomy = new Anatomy($('#scene'), $('#labels'))
+const anatomy = new Anatomy($('#scene'), $('#labels'), { COLORS, entryFor, displayName, sideOf })
 window.anatomy = anatomy
 
 const ICONS = {
@@ -37,7 +29,10 @@ const ICONS = {
 const DEFAULT_VISIBLE = { skeleton: !benchRequested }
 const layerUI = {}
 const list = $('#layer-list')
-for (const key of ['skin', 'muscles', 'organs', 'arteries', 'veins', 'nerves', 'skeleton']) {
+const ALL_LAYERS = EXCLUDE_NC_ORGANS
+  ? ['skin', 'muscles', 'arteries', 'veins', 'nerves', 'skeleton']
+  : ['skin', 'muscles', 'organs', 'arteries', 'veins', 'nerves', 'skeleton']
+for (const key of ALL_LAYERS) {
   const info = LAYER_INFO[key]
   const row = document.createElement('div')
   row.className = 'layer'
@@ -91,7 +86,9 @@ function refreshLayerStates() {
 // The 3D body loads behind the landing text; intro.js turns it and peels it layer by layer while it streams in.
 const bootLog = $('#boot-log'), bootFill = $('#boot-fill'), bootBtn = $('#boot-start'), tourBtn = $('#boot-tour')
 const logLine = (txt, ok) => { const d = document.createElement('div'); d.innerHTML = `&gt; ${txt} ${ok ? '<span class="ok">[OK]</span>' : ''}`; bootLog.replaceChildren(d) }
-const bootOrder = benchRequested ? ['skeleton', 'muscles'] : ['skeleton', 'organs', 'arteries', 'veins', 'muscles', 'skin', 'nerves']
+const bootOrder = EXCLUDE_NC_ORGANS
+  ? ['skeleton', 'arteries', 'veins', 'muscles', 'skin', 'nerves']
+  : ['skeleton', 'organs', 'arteries', 'veins', 'muscles', 'skin', 'nerves']
 let loadedCount = 0, booted = false
 if (!benchRequested) document.body.classList.add('intro')
 const intro = new Intro(anatomy, {
@@ -152,8 +149,7 @@ tourBtn.addEventListener('click', () => enterApp(() => tours.start('blood')))
       .catch((e) => logLine(t('landing.logFailed', { layer: layerLabel(k).toUpperCase(), err: e?.message || 'network error' })))
   }
   // Never leave visitors stuck on the landing page, even if the skeleton could not be downloaded.
-  if (!benchRequested && bootBtn.disabled) { setReady(); intro.start(); doctor.walkOn() }
-  if (benchRequested) { enterApp(); if (exerciseId === 'bench') startBenchPress(anatomy); else startStandingExercise(anatomy, exerciseId) }
+  if (bootBtn.disabled) { setReady(); intro.start(); doctor.walkOn() }
 })()
 
 // ---------------- presets ----------------
@@ -163,13 +159,15 @@ const PRESETS = [   // [string key, layers]
   ['preset.veinsBones', { veins: 1, skeleton: 1 }],
   ['preset.vessels', { arteries: 1, veins: 1 }],
   ['preset.vesselsBones', { arteries: 1, veins: 1, skeleton: 1 }],
-  ['preset.organs', { organs: 1 }],
-  ['preset.organsBones', { organs: 1, skeleton: 1 }],
+  ...(EXCLUDE_NC_ORGANS ? [] : [
+    ['preset.organs', { organs: 1 }],
+    ['preset.organsBones', { organs: 1, skeleton: 1 }],
+  ]),
   ['preset.muscles', { muscles: 1 }],
   ['preset.musclesBones', { muscles: 1, skeleton: 1 }],
   ['preset.nervesBones', { nerves: 1, skeleton: 1 }],
   ['preset.full', { skin: 1 }],
-  ['preset.xray', { skin: 0.2, skeleton: 1, organs: 1, arteries: 1, veins: 1 }],
+  ['preset.xray', EXCLUDE_NC_ORGANS ? { skin: 0.2, skeleton: 1, arteries: 1, veins: 1 } : { skin: 0.2, skeleton: 1, organs: 1, arteries: 1, veins: 1 }],
 ]
 export function applyLayers(cfg) {
   for (const key of Object.keys(layerUI)) {

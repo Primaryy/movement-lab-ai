@@ -33,7 +33,9 @@ if (redirect) {
     const shell = document.querySelector('#viewer-shell')
     if (route.type === 'exercise') document.body.classList.add('bench-mode')
     try {
-      await import('./main.js')
+      // Split lightweight exercise viewer from the heavy anatomy atlas + Dr. Buddy bundle
+      if (route.type === 'exercise') await import('./exerciseViewer.js')
+      else await import('./main.js')
     } catch (error) {
       // Keep the static instructions usable if the viewer module cannot load.
       document.documentElement.classList.remove('js')
@@ -47,4 +49,11 @@ if (redirect) {
   }
 
   installLocaleUI(route)
+
+  // Register lightweight PWA service worker in production for offline gym use
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {})
+    })
+  }
 }

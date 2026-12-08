@@ -1,8 +1,10 @@
 import { addExpansionLocales } from './locales/expansion.js'
+import { addCustomMachineLocales } from './locales/customMachines.js'
 import { UI } from './locales/ui.js'
 import { TERMS, TITLES } from './locales/terms.js'
 import { GUIDE, MOTIONS } from './locales/guides.js'
 addExpansionLocales(TITLES,TERMS,GUIDE,MOTIONS)
+addCustomMachineLocales(TITLES,TERMS,GUIDE,MOTIONS)
 export const LANGUAGES=[{id:'zh',tag:'zh-CN',name:'简体中文'},{id:'en',tag:'en',name:'English'},{id:'es',tag:'es',name:'Español'},{id:'fr',tag:'fr',name:'Français'},{id:'de',tag:'de',name:'Deutsch'},{id:'pt',tag:'pt',name:'Português'},{id:'ja',tag:'ja',name:'日本語'},{id:'ko',tag:'ko',name:'한국어'}]
 export const ogLocale=locale=>({zh:'zh_CN',en:'en_US',es:'es_ES',fr:'fr_FR',de:'de_DE',pt:'pt_BR',ja:'ja_JP',ko:'ko_KR'}[locale]||'zh_CN')
 export const supportedLocale=value=>LANGUAGES.some(l=>l.id===value)
@@ -53,8 +55,11 @@ export function translateUI(source,locale){
   const spaceBefore=source.match(/^\s*/)[0],spaceAfter=source.match(/\s*$/)[0]
   let translated=term(text,locale),m
   const row=values=>pick(values,locale)
-  if((m=text.match(/^全部 (\d+) 个动作$/)))translated=row([`All ${m[1]} exercises`,`${m[1]} ejercicios`,`${m[1]} exercices`,`Alle ${m[1]} Übungen`,`${m[1]} exercícios`,`${m[1]}種目すべて`,`전체 ${m[1]}개 운동`])
-  if((m=text.match(/^找到 (\d+) 个动作 · 共 (\d+) 个已上线$/)))translated=row([`${m[1]} results · ${m[2]} available`,`${m[1]} resultados · ${m[2]} disponibles`,`${m[1]} résultats · ${m[2]} disponibles`,`${m[1]} Ergebnisse · ${m[2]} verfügbar`,`${m[1]} resultados · ${m[2]} disponíveis`,`${m[1]}件 / 全${m[2]}種目`,`${m[1]}개 결과 · 전체 ${m[2]}개`])
+  if((m=text.match(/^全部 (\d+) 个(?: 3D )?动作$/)))translated=row([`All ${m[1]} exercises`,`${m[1]} ejercicios`,`${m[1]} exercices`,`Alle ${m[1]} Übungen`,`${m[1]} exercícios`,`${m[1]}種目すべて`,`전체 ${m[1]}개 운동`])
+  if((m=text.match(/^全部 (\d+) 个 3D 模型$/)))translated=row([`All ${m[1]} 3D models`,`Los ${m[1]} modelos 3D`,`Tous les ${m[1]} modèles 3D`,`Alle ${m[1]} 3D-Modelle`,`Todos os ${m[1]} modelos 3D`,`全${m[1]}種の3Dモデル`,`전체 ${m[1]}개 3D 모델`])
+  if((m=text.match(/^(?:找到|筛选出) (\d+) 个(?: 3D )?动作 · 共 (\d+) 个(?:已上线)?$/)))translated=row([`${m[1]} results · ${m[2]} available`,`${m[1]} resultados · ${m[2]} disponibles`,`${m[1]} résultats · ${m[2]} disponibles`,`${m[1]} Ergebnisse · ${m[2]} verfügbar`,`${m[1]} resultados · ${m[2]} disponíveis`,`${m[1]}件 / 全${m[2]}種目`,`${m[1]}개 결과 · 전체 ${m[2]}개`])
+  if((m=text.match(/^当日打卡：(\d+) \/ (\d+) 组$/)))translated=row([`Logged: ${m[1]} / ${m[2]} sets`,`Registrado: ${m[1]} / ${m[2]} series`,`Validé : ${m[1]} / ${m[2]} séries`,`Erledigt: ${m[1]} / ${m[2]} Sätze`,`Concluído: ${m[1]} / ${m[2]} séries`,`本日の記録：${m[1]} / ${m[2]} セット`,`오늘 기록: ${m[1]} / ${m[2]} 세트`])
+  if((m=text.match(/^(\d+) 项标准 JSON ID$/)))translated=row([`${m[1]} JSON exercise IDs`,`${m[1]} IDs JSON`,`${m[1]} ID JSON`,`${m[1]} JSON-IDs`,`${m[1]} IDs JSON`,`${m[1]}個のJSON ID`,`${m[1]}개 표준 JSON ID`])
   if((m=text.match(/^当前已上线 (\d+) 个动作，后续新增动作将在这里统一展示。$/)))translated=row([`${m[1]} exercises available. New additions will appear here.`,`${m[1]} ejercicios disponibles. Las novedades aparecerán aquí.`,`${m[1]} exercices disponibles. Les nouveautés apparaîtront ici.`,`${m[1]} Übungen verfügbar. Neue Übungen erscheinen hier.`,`${m[1]} exercícios disponíveis. Novidades aparecerão aqui.`,`${m[1]}種目を公開中。新しい種目はここに追加されます。`,`${m[1]}개 운동 제공 중. 새 운동도 이곳에 추가됩니다.`])
   if(text==='← 全部动作')translated='← '+term('全部动作',locale)
   if(text.includes('，进入3D演示'))translated=text.replace('，进入3D演示',' · '+term('进入动作演示',locale))

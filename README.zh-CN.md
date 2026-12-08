@@ -26,18 +26,19 @@
 ## 核心功能
 
 ### 1. 01 · AI 定制中心（`web/src/planEngine.js`）
-- **身体指标评测**：根据身高、体重、肩宽（肩宽/身高比）与周训天数自动估算 BMI、BMR/TDEE、每日推荐热量区间和蛋白质目标，并输出针对性的动作与营养提示。
-- **本地规则引擎（离线可用）**：支持增肌 / 减脂保肌 / 力量增长三大目标、每周 3 / 4 / 5 练、商业健身房 / 仅哑铃 / 居家徒手三种器材条件自动替换动作，并可一键导出 Markdown。
+- **身体指标评测**：根据性别、年龄、身高、体重、肩宽（肩宽/身高比）与周训天数，按 Mifflin-St Jeor 公式计算 BMR/TDEE、BMI、每日推荐热量区间和蛋白质目标，并输出针对性的动作与营养提示。
+- **本地规则引擎（离线可用）**：支持增肌 / 减脂保肌 / 力量增长三大目标、新手/进阶/高阶自动容量调节、每周 3 / 4 / 5 练、商业健身房 / 仅哑铃 / 居家徒手三种器材条件自动替换动作，并可一键导出 Markdown。
 - **外部大模型接入（OpenAI 兼容）**：
-  - 支持直接填入兼容 `/v1/chat/completions` 的 Endpoint、Model 与 API Key（如 OpenAI、DeepSeek、Gemini 代理或自建后端）；
-  - 也支持一键复制内置 62 个标准 `exId` 字典的 Prompt，将任意大模型返回的 JSON 粘贴导入，`parseAndValidateAIPlan()` 会自动校验并绑定 3D 模型；
+  - 支持直接填入兼容 `/v1/chat/completions` 的 Endpoint、Model 与可选 API Key（自建代理可留空 Key；Key 仅暂存于当前会话 `sessionStorage`，不写入持久化存储），具备 45 秒超时保护与自动 JSON 提取；
+  - 支持一键复制内置 62 个标准 `exId` 字典的 Prompt，将任意大模型返回的 JSON 粘贴导入，`parseAndValidateAIPlan()` 会自动校验、智能模糊匹配相近 3D 模型并执行严格 HTML 转义防 XSS；
   - 数据契约与服务端代理架构见 [AI 计划接入规范](docs/AI_PLAN_INTEGRATION.md)。
 
-### 2. 三大训练方案体系（`web/src/pplPlan.js`）
+### 2. 三大训练方案体系与健身房闭环体验（`web/src/pplPlan.js` + `workoutSession.js`）
 - **02 · 三分化增肌（PPL）**：推日（胸 + 肩 + 三头）/ 拉日（背 + 后束 + 二头）/ 腿日。
 - **03 · 四分化进阶**：胸 + 三头 / 背 + 二头 / 肩 + 腹 / 腿。
 - **04 · 部位针对性强化（6 大专项）**：胸部、背部、宽肩、手臂、臀腿、核心与腹肌专项突破。
-- 每个训练动作均配有 **主选 + 1~2 个器材平替**，点击卡片直接进入对应 3D 演示页面。
+- **跟练打卡与组间倒计时**：每个动作卡片支持 **主选 + 1~2 个器材平替**、逐组打卡记录（`localStorage` 持久化）与一键启动组间休息倒计时（含提示音）；进入 3D 动作演示后自动挂载「计划上下文导航条」，支持直接切换上一个/下一个动作并返回原训练日。
+- **PWA 离线缓存**：生产环境自动注册 Service Worker（`web/public/sw.js`），缓存核心页面、Draco 解码器与已访问的 GLB 模型，健身房弱网/地下室也可离线跟练。
 
 ### 3. 全器材 3D 动作库与交互演示
 - **部位 × 器材交叉筛选**：支持按 6 大肌群部位（胸、背、肩、臂、腿、核心）与 5 大器材类型（杠铃/曲杆、哑铃、龙门架/绳索、固定器械、徒手/单杠）组合筛选，以及按中英文动作名、肌肉、器材实时搜索。
@@ -152,18 +153,19 @@ npm run dev
 # 1. 创建 web/.env.production（此文件不提交到 Git），配置真实公网地址
 #    SITE_URL=https://your-domain.com/
 
-# 2. 安装依赖并构建静态产物到 web/dist/
+# 2. 安装依赖并运行完整校验与生产构建（输出到 web/dist/）
 npm ci
+npm run check:movements
+npm run check:i18n
 npm run build
-
-# 3. 校验静态页面与 SEO 结构
 npm run check:seo
 
-# 4. 本地预览生产产物
+# 3. 本地预览生产产物
 npm run preview
 ```
 
 - 未配置 `SITE_URL` 时，构建会默认输出 `noindex,follow` 且不生成 `sitemap.xml`，适合测试/内网环境。
+- 若需商业发布，可传入 `COMMERCIAL_BUILD=true`（或 `EXCLUDE_NC_ORGANS=true`）自动移除 `dist/models/organs.glb` 并关闭器官图层。
 - 生产托管请直接发布 `web/dist/` 目录，并保留真实 HTTP 404（不要将所有未知路径重写为 `/index.html`）。
 - 完整的 **Cloudflare Pages、Vercel、GitHub Pages、Nginx、Docker 容器化部署与生产 AI 代理方案**，请查阅 👉 **[部署文档 (docs/DEPLOYMENT.md)](docs/DEPLOYMENT.md)**。
 
@@ -185,7 +187,7 @@ npm run preview
 ## 使用边界与开源许可
 
 - **训练免责声明**：3D 动画为程序化运动学教学示意，未进行真实负重或软组织生物力学仿真；肌群深浅红色仅用于区分主/辅发力角色，**不代表实测肌电（EMG）激活强度**，亦不能替代专业体能教练或医疗建议。
-- **多语言覆盖说明**：原有 50 个动作及界面支持 8 种语言；新增 12 款 3D 器械与 AI 定制中心目前以中文为主（非中文路由自动提供英文名称回退）；原 `/anatomy/` 人体图谱知识内容保持英语/印地语。
+- **多语言覆盖说明**：全部 **62 个动作**（含新增 12 款 3D 器械）均已补齐 8 语言标题、肌群/器械术语、动作指南与真实 3D PNG 预览图，通过全量 `check:movements` 与 `check:i18n` 校验；原 `/anatomy/` 人体图谱知识内容保持英语/印地语。
 - **上游来源与商用合规**：
   - 本项目基于 [alex-chan/movement-lab](https://github.com/alex-chan/movement-lab) 与 [SeemaBansal1/3d-human-body-anatomy](https://github.com/SeemaBansal1/3d-human-body-anatomy) 二次开发，完整保留上游提交历史与 [原图谱文档](README-ANATOMY.md)。
   - 3D 解剖模型源自 Z-Anatomy（CC BY-SA 4.0）与 BodyParts3D（CC BY-SA 2.1 JP），再分发须保留署名及相同方式共享条款。

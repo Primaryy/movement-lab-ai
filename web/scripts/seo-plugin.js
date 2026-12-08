@@ -1,9 +1,9 @@
 import { LANGUAGES, localePath, ogLocale } from '../src/localization.js'
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { resolveRoute } from '../src/routes.js'
 import { escapeHtml as h, metadata, staticContent, structuredData, routeList, errorRoutes } from './seo-data.js'
-export function seoPlugin({siteUrl='',base='/'}) {
+export function seoPlugin({siteUrl='',base='/',excludeNcOrgans=false}) {
   let outDir, building=false
   const decorate=(html,url='/')=>{
     const parsed=new URL(url,'http://localhost'),route=resolveRoute(url,base),meta=metadata(route)
@@ -36,6 +36,10 @@ export function seoPlugin({siteUrl='',base='/'}) {
       const robots=siteUrl?`User-agent: *\nAllow: /\nSitemap: ${new URL('sitemap.xml',siteUrl).href}\n`:'User-agent: *\nDisallow: /\n'
       await writeFile(resolve(outDir,'robots.txt'),robots)
       if(siteUrl)await writeFile(resolve(outDir,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routeList.map(path=>`<url><loc>${h(new URL(path,siteUrl).href)}</loc></url>`).join('')}</urlset>\n`)
+      if(excludeNcOrgans){
+        await rm(resolve(outDir,'models/organs.glb'),{force:true})
+        console.log('[movement-seo] COMMERCIAL_BUILD/EXCLUDE_NC_ORGANS enabled: removed dist/models/organs.glb (CC BY-NC 4.0 kidney exception).')
+      }
     },
     configureServer(server){server.middlewares.use((req,res,next)=>{if(req.url===base+'robots.txt'){res.setHeader('Content-Type','text/plain');res.end('User-agent: *\nDisallow: /\n');return}next()})},
   }

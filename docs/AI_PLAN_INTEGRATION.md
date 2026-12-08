@@ -6,6 +6,8 @@
 
 ```json
 {
+  "gender": "male",
+  "age": 25,
   "heightCm": 170,
   "weightKg": 66,
   "shoulderCm": 51,
@@ -17,6 +19,8 @@
 }
 ```
 
+- `gender`: `"male"` | `"female"`
+- `age`: `14`–`85`（用于 Mifflin-St Jeor 基础代谢计算）
 - `goal`: `"hypertrophy"` | `"fat_loss"` | `"strength"`
 - `daysPerWeek`: `3` | `4` | `5`
 - `level`: `"beginner"` | `"intermediate"` | `"advanced"`
@@ -25,7 +29,7 @@
 
 ## 2. AI 输出计划 JSON 契约 (`GeneratedPlan`)
 
-前端 `parseAndValidateAIPlan(rawJsonText, profile)` 会自动解析并校验所有 `exId` 是否在 62 个 3D 模型内：
+前端 `parseAndValidateAIPlan(rawJsonText, profile)` 会自动从带说明文字或代码块的大模型回复中提取 JSON，校验所有 `exId` 是否在 62 个 3D 模型内（未命中时按动作名称与关键词自动模糊匹配最相近 3D 模型，不再盲目回退到卧推），并在渲染前进行严格 HTML 转义防止 XSS：
 
 ```json
 {
@@ -55,5 +59,5 @@
 
 ## 3. 接入方式
 
-1. **直接前端调用 OpenAI 兼容接口**：在页面「01 · AI 定制中心」展开外部 AI 面板，填入任意兼容 `/v1/chat/completions` 的代理或服务端地址。
+1. **直接前端调用 OpenAI 兼容接口**：在页面「01 · AI 定制中心」展开外部 AI 面板，填入任意兼容 `/v1/chat/completions` 的代理或服务端地址（代理模式下 API Key 可留空；填写的 Key 仅暂存于 `sessionStorage`，具备 45 秒超时保护与自动降级兼容非 `response_format` 接口）。
 2. **推荐生产架构**：部署轻量后端（如 Cloudflare Workers / FastAPI / Next.js Route），由服务端保管 API Key，调用大模型并传入 `buildAIPrompt(profile)` 的 62 个 3D 动作字典，返回 JSON 给前端渲染。
