@@ -332,67 +332,50 @@ sudo certbot --nginx -d movement.example.com
 
 ---
 
-### 方案五：Docker + Nginx 容器化部署
+### 方案五：Docker 一键部署（仓库已内置，零 Nginx 纯 Node 运行）
 
-在仓库根目录创建 `Dockerfile`（多阶段构建，最终镜像仅约 40 MB）：
+仓库根目录已内置开箱即用的 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 以及零依赖静态服务 `web/server.mjs`（支持 `.wasm` / `.glb` MIME、Gzip、分级缓存、目录斜杠重定向、多语言真实 HTTP 404、`/healthz` 健康检查，以及可选的 `/api/ai/chat/completions` 大模型代理）。
 
-```dockerfile
-# Stage 1: Build static site
-FROM node:22-alpine AS builder
-WORKDIR /app/web
-
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
-
-# 仅复制构建所需源码与资源，避免宿主机 node_modules / dist 覆盖容器依赖
-COPY web/index.html web/vite.config.js ./
-COPY web/src ./src
-COPY web/public ./public
-COPY web/scripts ./scripts
-COPY content /app/content
-
-ARG SITE_URL=""
-ENV SITE_URL=${SITE_URL}
-RUN npm run build && npm run check:seo
-
-# Stage 2: Serve with Nginx
-FROM nginx:1.27-alpine
-
-RUN printf '%s\n' \
-  'server {' \
-  '  listen 80;' \
-  '  root /usr/share/nginx/html;' \
-  '  index index.html;' \
-  '  include /etc/nginx/mime.types;' \
-  '  types { application/wasm wasm; model/gltf-binary glb; }' \
-  '  gzip on;' \
-  '  gzip_types text/plain text/css application/javascript application/json application/xml application/wasm image/svg+xml model/gltf-binary;' \
-  '  location / { try_files $uri $uri/ =404; }' \
-  '  error_page 404 /404.html;' \
-  '  location ^~ /assets/ { expires 1y; add_header Cache-Control "public, max-age=31536000, immutable"; }' \
-  '  location ~* ^/(models|draco|previews)/ { expires 7d; add_header Cache-Control "public, max-age=604800"; }' \
-  '}' > /etc/nginx/conf.d/default.conf
-
-COPY --from=builder /app/web/dist /usr/share/nginx/html
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
-```
-
-构建并启动容器：
+#### 方式 A：`docker compose` 一键启动（推荐）
 
 ```bash
-# 构建镜像（传入真实公网域名）
-docker build \
-  --build-arg SITE_URL=https://movement.example.com/ \
-  -t movement-lab-ai:latest .
+# 1. 在服务器拉取代码
+git clone https://github.com/Primaryy/movement-lab-ai.git
+cd movement-lab-ai
 
-# 运行容器
+# 2. 直接构建并后台启动（默认映射宿主机 8080 -> 容器 8080）
+docker compose up -d --build
+
+# 如需修改端口、配置公网域名或商用剔除 organs.glb：
+# HOST_PORT=80 SITE_URL=https://movement.example.com/ COMMERCIAL_BUILD=true docker compose up -d --build
+
+# 3. 验证运行状态
+curl -i http://127.0.0.1:8080/healthz
+```
+
+启动后在浏览器访问：
+- 纯 IP：`http://你的服务器IP:8080/`（记得在云厂商安全组放行 `8080` 端口）
+- 绑定域名：将域名解析到服务器并监听 `80/443`（或在前置反向代理/CDN 转发到 `127.0.0.1:8080`）
+
+> **内置可选 AI 代理**：启动时若设置环境变量 `LLM_BASE_URL` 和 `LLM_API_KEY`（可在服务器 `.env` 中配置，不入 Git），容器自动开启同源 `POST /api/ai/chat/completions` 代理；前端「AI 定制中心」的 Endpoint 填 `http(s)://你的地址/api/ai`、API Key 留空即可安全调用大模型。
+
+#### 方式 B：原生 `docker build` / `docker run`
+
+```bash
+# 纯 IP 访问（SITE_URL 留空即可）
+docker build -t movement-lab-ai:latest .
+
+# 或绑定正式公网域名（启用完整 SEO 与 Sitemap）
+# docker build --build-arg SITE_URL=https://movement.example.com/ -t movement-lab-ai:latest .
+
 docker run -d \
   --name movement-lab-ai \
   --restart unless-stopped \
-  -p 8080:80 \
+  -p 8080:8080 \
   movement-lab-ai:latest
 ```
+
+> 后续代码更新时，在服务器目录执行 `git pull && docker compose up -d --build` 即可无痛升级。
 
 ---
 

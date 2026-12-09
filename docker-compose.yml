@@ -1,0 +1,20 @@
+services:
+  movement-lab:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # 绑定正式域名时填写，例如 https://movement.example.com/；纯 IP:端口 访问请留空
+        SITE_URL: "${SITE_URL:-}"
+        # 商业发布请设为 true，自动移除 CC BY-NC 4.0 肾脏模型 (organs.glb)
+        COMMERCIAL_BUILD: "${COMMERCIAL_BUILD:-}"
+    container_name: movement-lab-ai
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      # 可选：在服务端托管大模型 Key，前端 API Endpoint 填 https://你的域名/api/ai 即可（API Key 栏留空）
+      LLM_BASE_URL: "${LLM_BASE_URL:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
